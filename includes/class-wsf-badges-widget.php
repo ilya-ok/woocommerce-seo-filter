@@ -119,7 +119,13 @@ class WSF_Badges_Widget extends WP_Widget {
         $attribute_label = $this->get_attribute_label($attribute);
         $active_values = $this->get_active_values($attribute, $current_category_slug, $current_params);
 
-        // Сортируем: активные и с товарами вверху
+        // Запоминаем WC-порядок до сортировки
+        foreach ($attribute_values as $i => &$v) {
+            $v['_pos'] = $i;
+        }
+        unset($v);
+
+        // Сортируем: активные и с товарами вверху; внутри группы — по WC-порядку
         usort($attribute_values, function($a, $b) use ($active_values) {
             $a_is_active = in_array($a['slug'], $active_values);
             $b_is_active = in_array($b['slug'], $active_values);
@@ -136,7 +142,8 @@ class WSF_Badges_Widget extends WP_Widget {
                 if (!$a_has_products && $b_has_products) return 1;
             }
 
-            return 0;
+            // Внутри одной группы сохраняем WC-порядок
+            return $a['_pos'] - $b['_pos'];
         });
 
         echo '<div class="wsf-badge-group" data-attribute="' . esc_attr($attribute) . '">';
@@ -188,9 +195,9 @@ class WSF_Badges_Widget extends WP_Widget {
             'taxonomy' => 'pa_' . $attribute,
             'hide_empty' => false,
         ]);
-        
+
         $values = [];
-        
+
         if (!is_wp_error($terms)) {
             foreach ($terms as $term) {
                 $values[] = [
@@ -199,8 +206,21 @@ class WSF_Badges_Widget extends WP_Widget {
                     'count' => $this->get_filter_product_count($attribute, $term->slug, $current_category_slug)
                 ];
             }
+
+            // Сортируем по порядку значений атрибута, установленному в WooCommerce (edit-tags.php)
+            if (!empty($values)) {
+                $order_map = [];
+                foreach ($terms as $term) {
+                    $order_map[$term->slug] = (int) get_term_meta($term->term_id, 'order', true);
+                }
+                usort($values, function ($a, $b) use ($order_map) {
+                    $oa = isset($order_map[$a['slug']]) ? $order_map[$a['slug']] : PHP_INT_MAX;
+                    $ob = isset($order_map[$b['slug']]) ? $order_map[$b['slug']] : PHP_INT_MAX;
+                    return $oa - $ob;
+                });
+            }
         }
-        
+
         return $values;
     }
     
