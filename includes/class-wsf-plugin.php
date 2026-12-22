@@ -35,8 +35,6 @@ class WSF_Plugin {
         WSF_Widget_Manager::get_instance();
         WSF_Category_Helper::get_instance();
         WSF_Query_Handler::get_instance();
-        WSF_Shortcodes::get_instance();
-
     }
     
     public function admin_scripts($hook) {

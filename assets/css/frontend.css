@@ -213,6 +213,7 @@
     align-items: flex-start;
     gap: 5px;
     flex: 1;
+    min-width: 0;
 }
 
 .wsf-badge-items-wrapper.expanded {
@@ -234,10 +235,11 @@
     overflow: hidden;
     transition: max-height 0.3s ease;
     flex: 1;
+    min-width: 0;
 }
 
 .wsf-badge-items.collapsed {
-    max-height: 28px;
+    max-height: var(--wsf-badge-row-height, 28px);
 }
 
 .wsf-badge {
@@ -339,7 +341,7 @@
     height: 10px;
     border-right: 2px solid #666;
     border-bottom: 2px solid #666;
-    transform: rotate(45deg);
+    transform: rotate(-135deg);
     transition: transform 0.25s ease;
     flex-shrink: 0;
     margin-left: 8px;
@@ -351,7 +353,7 @@
 }
 
 .wsf-filter-collapsed .wsf-filter-toggle-icon {
-    transform: rotate(-135deg);
+    transform: rotate(45deg);
     margin-bottom: -3px;
 }
 

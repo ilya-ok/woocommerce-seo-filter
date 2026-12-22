@@ -19,9 +19,9 @@ wp-content/plugins/woo-seo-filter/
 │   ├── class-wsf-widget-manager.php
 │   ├── class-wsf-filter-widget.php
 │   ├── class-wsf-active-filters-widget.php
+│   ├── class-wsf-filter-data.php
 │   ├── class-wsf-category-helper.php
-│   ├── class-wsf-query-handler.php
-│   └── class-wsf-shortcodes.php
+│   └── class-wsf-query-handler.php
 ├── templates/admin/
 │   ├── settings.php
 │   ├── binding-item.php
@@ -109,8 +109,6 @@ wp-content/plugins/woo-seo-filter/
 
 ## Шаг 6: Добавление виджетов
 
-### Вариант 1: Через виджеты WordPress
-
 1. Перейдите в Внешний вид → Виджеты
 2. Найдите виджет "SEO Filter Widget"
 3. Перетащите в нужную область (обычно в сайдбар магазина)
@@ -119,18 +117,6 @@ wp-content/plugins/woo-seo-filter/
    - Атрибут: выберите `vysota-vorsa`
    - Тип отображения: список или выпадающий список
 5. Добавьте виджет "SEO Active Filters" для отображения активных фильтров
-
-### Вариант 2: Через шорткоды
-
-В любом месте темы или в редакторе блоков:
-
-```php
-// Фильтр по высоте ворса
-<?php echo do_shortcode('[wsf_filters attribute="vysota-vorsa" title="Высота ворса" type="list"]'); ?>
-
-// Активные фильтры
-<?php echo do_shortcode('[wsf_active_filters title="Активные фильтры"]'); ?>
-```
 
 ## Шаг 7: Проверка работы
 

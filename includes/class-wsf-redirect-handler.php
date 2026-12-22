@@ -20,6 +20,9 @@ class WSF_Redirect_Handler {
     }
     
     public function handle_redirect() {
+        if (is_search() && WSF_Filter_Data::get_search_ids() !== null) {
+            return;
+        }
         if (!is_product_category() && !is_shop()) {
             return;
         }

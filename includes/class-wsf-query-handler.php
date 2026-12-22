@@ -11,6 +11,12 @@ class WSF_Query_Handler {
     private function __construct() {
         add_action('pre_get_posts', [$this, 'modify_product_query'], 20);
         add_filter('woocommerce_product_query_tax_query', [$this, 'add_tax_query'], 10, 2);
+        add_filter('woocommerce_layered_nav_default_query_type', [$this, 'search_query_type']);
+    }
+
+    public function search_query_type($type) {
+        // WSF uses OR within an attribute unless the URL explicitly requests AND.
+        return is_search() && is_post_type_archive('product') ? 'or' : $type;
     }
     
     public static function get_instance() {

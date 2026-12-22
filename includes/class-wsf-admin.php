@@ -70,6 +70,18 @@ class WSF_Admin {
         }
         
         $bindings = isset($_POST['bindings']) ? $_POST['bindings'] : [];
+
+        if (!is_array($bindings)) {
+            wp_send_json_error(['message' => 'Invalid bindings']);
+        }
+
+        foreach ($bindings as &$binding) {
+            if (!is_array($binding)) {
+                wp_send_json_error(['message' => 'Invalid binding']);
+            }
+            $binding['hide_empty_values'] = !empty($binding['hide_empty_values']) && '1' === (string) $binding['hide_empty_values'] ? '1' : '0';
+        }
+        unset($binding);
         
         update_option('wsf_bindings', $bindings);
         

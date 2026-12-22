@@ -20,6 +20,9 @@ class WSF_Filter_Manager {
     }
     
     public function get_filter_url($attribute, $value, $current_category_slug = '', $current_params = []) {
+        if (WSF_Filter_Data::get_search_ids() !== null) {
+            return $this->get_search_filter_url($attribute, $value, $current_params);
+        }
         $binding_manager = WSF_Binding_Manager::get_instance();
         
         // Проверяем, активен ли этот фильтр
@@ -243,40 +246,29 @@ class WSF_Filter_Manager {
     }
     
     private function is_filter_active($attribute, $value, $current_category_slug, $current_params) {
-        $binding_manager = WSF_Binding_Manager::get_instance();
-        
-        // Проверяем в текущей категории
-        if ($current_category_slug) {
-            $binding = $binding_manager->get_binding_by_slug($current_category_slug);
-            if ($binding && !empty($binding['attributes'])) {
-                foreach ($binding['attributes'] as $attr) {
-                    if ($attr['attribute'] === $attribute && $attr['value'] === $value) {
-                        return true;
-                    }
-                }
-            }
-        }
-        
-        // Проверяем в query параметрах
-        $filter_key = 'filter_' . $attribute;
-        if (isset($current_params[$filter_key])) {
-            $values = explode(',', $current_params[$filter_key]);
-            // Очищаем значения от пробелов
-            $values = array_map('trim', $values);
-            if (in_array($value, $values)) {
+        $active_filters = WSF_Binding_Manager::get_instance()->get_active_filters(
+            $current_category_slug,
+            $current_params
+        );
+
+        foreach ($active_filters as $filter) {
+            if ($filter['attribute'] === $attribute && $filter['value'] === $value) {
                 return true;
             }
         }
-        
+
         return false;
     }
     
-    private function get_remove_filter_url($attribute, $value, $current_category_slug, $current_params) {
+    public function get_remove_filter_url($attribute, $value, $current_category_slug, $current_params, $source = 'auto') {
+        if (WSF_Filter_Data::get_search_ids() !== null) {
+            return $this->get_search_filter_url($attribute, $value, $current_params, true);
+        }
         $binding_manager = WSF_Binding_Manager::get_instance();
         
         // Сначала проверяем, есть ли фильтр в query параметрах
         $filter_key = 'filter_' . $attribute;
-        $is_in_query = isset($current_params[$filter_key]);
+        $is_in_query = isset($current_params[$filter_key]) && $source !== 'category';
         
         if ($is_in_query) {
             // Фильтр в query параметрах - просто удаляем его
@@ -304,6 +296,22 @@ class WSF_Filter_Manager {
             }
             
             return add_query_arg($new_params, $base_url);
+        }
+
+        if ($source === 'category' && isset($current_params[$filter_key])) {
+            $query_values = array_filter(
+                array_map('trim', explode(',', $current_params[$filter_key])),
+                function ($query_value) use ($value) {
+                    return $query_value !== $value;
+                }
+            );
+
+            if (empty($query_values)) {
+                unset($current_params[$filter_key]);
+                unset($current_params['query_type_' . $attribute]);
+            } else {
+                $current_params[$filter_key] = implode(',', $query_values);
+            }
         }
         
         // Если фильтр из SEO-категории
@@ -367,8 +375,14 @@ class WSF_Filter_Manager {
                     
                     return add_query_arg($query_params, wc_get_page_permalink('shop'));
                 } else {
-                    // Все атрибуты удалены, переходим на главную магазина
-                    return add_query_arg($current_params, wc_get_page_permalink('shop'));
+                    // Все атрибуты текущей связки удалены.
+                    // Возвращаемся к родителю, указанному в связке SEO-фильтра.
+                    $parent_slug = $current_binding['parent_slug'] ?? '';
+                    $base_url = $parent_slug && $parent_slug !== 'woocommerce'
+                        ? $binding_manager->get_category_url($parent_slug)
+                        : wc_get_page_permalink('shop');
+
+                    return add_query_arg($current_params, $base_url);
                 }
             }
         }
@@ -402,6 +416,25 @@ class WSF_Filter_Manager {
         return add_query_arg($new_params, $base_url);
     }
     
+    private function get_search_filter_url($attribute, $value, $params, $remove = false) {
+        $key = 'filter_' . $attribute;
+        $values = array_filter(explode(',', $params[$key] ?? ''));
+        if ($remove || in_array($value, $values, true)) {
+            $values = array_diff($values, [$value]);
+        } else {
+            $values[] = $value;
+        }
+        if ($values) {
+            $params[$key] = implode(',', $values);
+        } else {
+            unset($params[$key], $params['query_type_' . $attribute]);
+        }
+        unset($params['paged'], $params['product-page']);
+        $params['post_type'] = 'product';
+        $params['s'] = get_search_query(false);
+        return add_query_arg($params, home_url('/'));
+    }
+
     private function find_partial_match_category($remaining_attrs) {
         $binding_manager = WSF_Binding_Manager::get_instance();
         $all_bindings = $binding_manager->get_bindings();

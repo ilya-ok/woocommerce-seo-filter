@@ -170,27 +170,6 @@ the_widget('WSF_Active_Filters_Widget', [
 ?>
 ```
 
-### С помощью шорткодов:
-
-```php
-// В шаблоне
-<?php echo do_shortcode('[wsf_filters attribute="material" title="Материал"]'); ?>
-<?php echo do_shortcode('[wsf_filters attribute="tip" title="Тип покрытия"]'); ?>
-<?php echo do_shortcode('[wsf_active_filters]'); ?>
-```
-
-### В редакторе Gutenberg:
-
-```
-Добавьте блок "Shortcode" и вставьте:
-
-[wsf_filters attribute="material" title="Материал" type="list"]
-[wsf_filters attribute="vysota-vorsa" title="Высота ворса" type="dropdown"]
-[wsf_active_filters title="Активные фильтры"]
-```
-
----
-
 ## Пример 5: Множественный выбор
 
 ### Сценарий
@@ -292,13 +271,11 @@ $category_helper = WSF_Category_Helper::get_instance();
             <div class="filters-section">
                 <h3>Фильтры</h3>
                 <?php
-                echo do_shortcode('[wsf_filters attribute="material" title="Материал"]');
-                echo do_shortcode('[wsf_filters attribute="tip" title="Тип"]');
-                echo do_shortcode('[wsf_filters attribute="vysota-vorsa" title="Высота ворса"]');
+                the_widget('WSF_Universal_Filters_Widget');
                 ?>
             </div>
-            
-            <?php echo do_shortcode('[wsf_active_filters]'); ?>
+
+            <?php the_widget('WSF_Active_Filters_Widget'); ?>
         <?php endif; ?>
     </aside>
     

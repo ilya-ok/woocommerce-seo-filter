@@ -158,6 +158,31 @@ jQuery(document).ready(function($) {
     // Показать еще / Свернуть для меток (badges)
     // ====================================================================
 
+    function setBadgeExpanded($wrapper, $items, $toggle, expanded) {
+        $wrapper.toggleClass('expanded', expanded);
+        $items.toggleClass('collapsed', !expanded);
+        $toggle.attr('aria-expanded', String(expanded))
+            .html(expanded ? 'Свернуть <i class="fas fa-chevron-up"></i>' : 'Показать еще <i class="fas fa-chevron-down"></i>');
+    }
+
+    function measureBadgeRows(items) {
+        var badges = items.querySelectorAll('.wsf-badge');
+        if (!badges.length || !items.getClientRects().length) {
+            return { wraps: false, height: 0 };
+        }
+
+        var top = badges[0].getBoundingClientRect().top;
+        var bottom = top;
+        for (var i = 0; i < badges.length; i++) {
+            var rect = badges[i].getBoundingClientRect();
+            if (rect.top > top + 1) {
+                return { wraps: true, height: Math.ceil(bottom - items.getBoundingClientRect().top) };
+            }
+            bottom = Math.max(bottom, rect.bottom);
+        }
+        return { wraps: false, height: 0 };
+    }
+
     function initBadgeToggle() {
         $('.wsf-badge-group').each(function() {
             var $group = $(this);
@@ -165,25 +190,33 @@ jQuery(document).ready(function($) {
             var $items = $group.find('.wsf-badge-items');
             var $toggle = $wrapper.find('.wsf-badge-toggle');
 
-            // Получаем высоту контейнера
-            var fullHeight = $items[0].scrollHeight;
-            var visibleHeight = 28; // Высота одной строки (примерно)
-
-            // Проверяем, нужна ли кнопка
-            if (fullHeight > visibleHeight) {
-                // Добавляем класс collapsed и показываем кнопку
-                $items.addClass('collapsed');
-                $toggle.show();
-            } else {
-                // Все метки умещаются в одну строку
-                $items.removeClass('collapsed');
-                $toggle.hide();
+            if (!$items.length || !$toggle.length) {
+                return;
             }
+
+            var expanded = $wrapper.hasClass('expanded');
+            $wrapper.removeClass('expanded');
+            $items.removeClass('collapsed');
+            $toggle.hide();
+
+            // Сначала проверяем всю доступную ширину, не резервируя место для кнопки.
+            if (!measureBadgeRows($items[0]).wraps) {
+                $toggle.attr('aria-expanded', 'false');
+                return;
+            }
+
+            $toggle.show();
+            var firstRow = measureBadgeRows($items[0]);
+            $items[0].style.setProperty('--wsf-badge-row-height', firstRow.height + 'px');
+            setBadgeExpanded($wrapper, $items, $toggle, expanded);
         });
     }
 
     // Инициализация при загрузке страницы
     initBadgeToggle();
+    if (document.fonts) {
+        document.fonts.ready.then(initBadgeToggle);
+    }
 
     // Переинициализация при изменении размера окна
     $(window).on('resize', function() {
@@ -197,18 +230,6 @@ jQuery(document).ready(function($) {
         var $toggle = $(this);
         var $wrapper = $toggle.closest('.wsf-badge-items-wrapper');
         var $items = $wrapper.find('.wsf-badge-items');
-        var action = $toggle.data('action');
-
-        if (action === 'expand') {
-            // Раскрываем
-            $items.removeClass('collapsed');
-            $wrapper.addClass('expanded');
-            $toggle.html('Свернуть <i class="fas fa-chevron-up"></i>').data('action', 'collapse');
-        } else {
-            // Сворачиваем
-            $items.addClass('collapsed');
-            $wrapper.removeClass('expanded');
-            $toggle.html('Показать еще <i class="fas fa-chevron-down"></i>').data('action', 'expand');
-        }
+        setBadgeExpanded($wrapper, $items, $toggle, !$wrapper.hasClass('expanded'));
     });
 });

@@ -85,6 +85,39 @@ class WSF_Binding_Manager {
         
         return $children;
     }
+
+    /**
+     * Ближайшая связка, задающая состав значений для этой ветки фильтра.
+     * Дерево product_cat здесь намеренно не используется.
+     */
+    public function get_hide_empty_values_source($category_slug) {
+        if (!$category_slug) {
+            return '';
+        }
+
+        $visited = [];
+
+        while ($category_slug && $category_slug !== 'woocommerce' && !isset($visited[$category_slug])) {
+            $visited[$category_slug] = true;
+            $binding = $this->get_binding_by_slug($category_slug);
+
+            if (!$binding) {
+                break;
+            }
+
+            if (!empty($binding['hide_empty_values']) && '1' === (string) $binding['hide_empty_values']) {
+                return $category_slug;
+            }
+
+            $category_slug = $binding['parent_slug'] ?? '';
+        }
+
+        return '';
+    }
+
+    public function should_hide_empty_values($category_slug) {
+        return '' !== $this->get_hide_empty_values_source($category_slug);
+    }
     
     public function get_category_url($category_slug, $query_params = []) {
         $category = get_term_by('slug', $category_slug, 'product_cat');
@@ -145,15 +178,18 @@ class WSF_Binding_Manager {
     
     public function get_active_filters($category_slug, $query_params) {
         $active = [];
+        $seen = [];
         $binding = $this->get_binding_by_slug($category_slug);
         
         if ($binding && !empty($binding['attributes'])) {
             foreach ($binding['attributes'] as $attr) {
+                $filter_key = $attr['attribute'] . ':' . $attr['value'];
                 $active[] = [
                     'attribute' => $attr['attribute'],
                     'value' => $attr['value'],
                     'from_category' => true
                 ];
+                $seen[$filter_key] = true;
             }
         }
         
@@ -163,11 +199,24 @@ class WSF_Binding_Manager {
                 $values = explode(',', $value);
                 
                 foreach ($values as $val) {
+                    $val = trim($val);
+
+                    if ($val === '') {
+                        continue;
+                    }
+
+                    $filter_key = $attribute . ':' . $val;
+
+                    if (isset($seen[$filter_key])) {
+                        continue;
+                    }
+
                     $active[] = [
                         'attribute' => $attribute,
                         'value' => $val,
                         'from_category' => false
                     ];
+                    $seen[$filter_key] = true;
                 }
             }
         }

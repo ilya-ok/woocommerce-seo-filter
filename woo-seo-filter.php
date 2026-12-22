@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WooCommerce SEO Filter Claude
  * Description: SEO-фильтр для WooCommerce с категориями
- * Version: 1.0.0
+ * Version: 1.0.2
  * Author: Your Name
  */
 
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
 
 define('WSF_PATH', plugin_dir_path(__FILE__));
 define('WSF_URL', plugin_dir_url(__FILE__));
-define('WSF_VERSION', '1.0.0');
+define('WSF_VERSION', '1.0.2');
 
 require_once WSF_PATH . 'includes/class-autoloader.php';
 

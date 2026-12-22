@@ -96,6 +96,14 @@ $parent_category = $parent_slug ? get_term_by('slug', $parent_slug, 'product_cat
                 ?>
             </select>
         </div>
+
+        <div class="wsf-binding-row">
+            <label>
+                <input type="checkbox" class="wsf-hide-empty-values" <?php checked(!empty($binding['hide_empty_values'])); ?>>
+                <strong>Скрывать значения фильтров с количеством товаров 0</strong>
+            </label>
+            <p class="description">Действует для этой категории и всех её потомков по связкам фильтра. Уже выбранные значения остаются видимыми.</p>
+        </div>
         
         <div class="wsf-attributes-container">
             <strong>Атрибуты:</strong>

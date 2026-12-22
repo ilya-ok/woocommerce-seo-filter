@@ -32,6 +32,9 @@ class WSF_Badges_Widget extends WP_Widget {
         
         // Получаем атрибуты для меток
         $badge_attributes = $this->get_badge_attributes($current_category_slug);
+        if (WSF_Filter_Data::get_search_ids() !== null) {
+            $badge_attributes = apply_filters('wsf_search_badge_attributes', $badge_attributes, WSF_Filter_Data::get_instance()->get_search_attributes());
+        }
         
         if (empty($badge_attributes)) {
             return;
@@ -110,14 +113,23 @@ class WSF_Badges_Widget extends WP_Widget {
     }
     
     private function render_single_badge($attribute, $current_category_slug, $current_params) {
-        $attribute_values = $this->get_attribute_values($attribute, $current_category_slug);
+        $filter_data = WSF_Filter_Data::get_instance();
+        $attribute_values = $filter_data->get_attribute_values(
+            $attribute,
+            $current_category_slug,
+            $current_params
+        );
 
         if (empty($attribute_values)) {
             return;
         }
 
-        $attribute_label = $this->get_attribute_label($attribute);
-        $active_values = $this->get_active_values($attribute, $current_category_slug, $current_params);
+        $attribute_label = $filter_data->get_attribute_label($attribute);
+        $active_values = $filter_data->get_active_values(
+            $attribute,
+            $current_category_slug,
+            $current_params
+        );
 
         // Запоминаем WC-порядок до сортировки
         foreach ($attribute_values as $i => &$v) {
@@ -185,170 +197,9 @@ class WSF_Badges_Widget extends WP_Widget {
         }
 
         echo '</div>';
-        echo '<button class="wsf-badge-toggle" data-action="expand" style="display: none;">Показать еще <i class="fas fa-chevron-down"></i></button>';
+        echo '<button type="button" class="wsf-badge-toggle" aria-expanded="false" style="display: none;">Показать еще <i class="fas fa-chevron-down"></i></button>';
         echo '</div>';
         echo '</div>';
-    }
-    
-    private function get_attribute_values($attribute, $current_category_slug) {
-        $terms = get_terms([
-            'taxonomy' => 'pa_' . $attribute,
-            'hide_empty' => false,
-        ]);
-
-        $values = [];
-
-        if (!is_wp_error($terms)) {
-            foreach ($terms as $term) {
-                $values[] = [
-                    'slug' => $term->slug,
-                    'name' => $term->name,
-                    'count' => $this->get_filter_product_count($attribute, $term->slug, $current_category_slug)
-                ];
-            }
-
-            // Сортируем по порядку значений атрибута, установленному в WooCommerce (edit-tags.php)
-            if (!empty($values)) {
-                $order_map = [];
-                foreach ($terms as $term) {
-                    $order_map[$term->slug] = (int) get_term_meta($term->term_id, 'order', true);
-                }
-                usort($values, function ($a, $b) use ($order_map) {
-                    $oa = isset($order_map[$a['slug']]) ? $order_map[$a['slug']] : PHP_INT_MAX;
-                    $ob = isset($order_map[$b['slug']]) ? $order_map[$b['slug']] : PHP_INT_MAX;
-                    return $oa - $ob;
-                });
-            }
-        }
-
-        return $values;
-    }
-    
-    private function get_filter_product_count($attribute, $value, $current_category_slug = '') {
-        $cache = WSF_Cache_Manager::get_instance();
-        $current_params = $_GET;
-        
-        $cache_key = $cache->get_product_count_cache_key($attribute, $value, $current_category_slug, $current_params);
-        
-        $cached_count = $cache->get($cache_key);
-        if (false !== $cached_count) {
-            return $cached_count;
-        }
-        
-        $args = [
-            'post_type' => 'product',
-            'post_status' => 'publish',
-            'posts_per_page' => -1,
-            'fields' => 'ids',
-            'no_found_rows' => false,
-            'update_post_meta_cache' => false,
-            'update_post_term_cache' => false,
-            'tax_query' => [
-                'relation' => 'AND',
-            ],
-        ];
-        
-        if ($current_category_slug) {
-            $binding_manager = WSF_Binding_Manager::get_instance();
-            $binding = $binding_manager->get_binding_by_slug($current_category_slug);
-
-            $binding_has_same_attr = false;
-            if ($binding && !empty($binding['attributes'])) {
-                foreach ($binding['attributes'] as $ba) {
-                    if ($ba['attribute'] === $attribute) {
-                        $binding_has_same_attr = true;
-                        break;
-                    }
-                }
-            }
-
-            if ($binding_has_same_attr) {
-                // Считаем без ограничения по категории — siblings в других категориях того же уровня.
-            } else {
-                $category = get_term_by('slug', $current_category_slug, 'product_cat');
-                if ($category) {
-                    $args['tax_query'][] = [
-                        'taxonomy' => 'product_cat',
-                        'field' => 'term_id',
-                        'terms' => $category->term_id,
-                    ];
-                }
-                if ($binding && !empty($binding['attributes'])) {
-                    foreach ($binding['attributes'] as $attr_item) {
-                        $args['tax_query'][] = [
-                            'taxonomy' => 'pa_' . $attr_item['attribute'],
-                            'field' => 'slug',
-                            'terms' => $attr_item['value'],
-                        ];
-                    }
-                }
-            }
-        }
-        
-        foreach ($current_params as $key => $val) {
-            if (strpos($key, 'filter_') === 0) {
-                $attr_name = str_replace('filter_', '', $key);
-                if ($attr_name === $attribute) continue;
-                
-                $values = explode(',', $val);
-                $args['tax_query'][] = [
-                    'taxonomy' => 'pa_' . $attr_name,
-                    'field' => 'slug',
-                    'terms' => array_map('trim', $values),
-                    'operator' => 'IN',
-                ];
-            }
-        }
-        
-        $args['tax_query'][] = [
-            'taxonomy' => 'pa_' . $attribute,
-            'field' => 'slug',
-            'terms' => $value,
-        ];
-        
-        $query = new WP_Query($args);
-        $count = $query->found_posts;
-        
-        $cache->set($cache_key, $count);
-        
-        return $count;
-    }
-    
-    private function get_active_values($attribute, $current_category_slug, $current_params) {
-        $active = [];
-        
-        if ($current_category_slug) {
-            $binding_manager = WSF_Binding_Manager::get_instance();
-            $binding = $binding_manager->get_binding_by_slug($current_category_slug);
-            
-            if ($binding && !empty($binding['attributes'])) {
-                foreach ($binding['attributes'] as $attr) {
-                    if ($attr['attribute'] === $attribute) {
-                        $active[] = $attr['value'];
-                    }
-                }
-            }
-        }
-        
-        $filter_key = 'filter_' . $attribute;
-        if (isset($current_params[$filter_key])) {
-            $values = explode(',', $current_params[$filter_key]);
-            $active = array_merge($active, array_map('trim', $values));
-        }
-        
-        return array_unique($active);
-    }
-    
-    private function get_attribute_label($attribute_slug) {
-        $attributes = wc_get_attribute_taxonomies();
-        
-        foreach ($attributes as $attr) {
-            if (wc_attribute_taxonomy_slug($attr->attribute_name) === $attribute_slug) {
-                return $attr->attribute_label;
-            }
-        }
-        
-        return ucfirst(str_replace('-', ' ', $attribute_slug));
     }
     
     public function form($instance) {

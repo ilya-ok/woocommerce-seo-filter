@@ -187,6 +187,7 @@ jQuery(document).ready(function($) {
         // Собираем данные из исходной связки
         const categorySlug = $sourceBinding.find('.wsf-category-select').val();
         const parentSlug = $sourceBinding.find('.wsf-parent-select').val();
+        const hideEmptyValues = $sourceBinding.find('.wsf-hide-empty-values').prop('checked');
         const attributes = [];
 
         $sourceBinding.find('.wsf-attribute-row').each(function() {
@@ -213,6 +214,8 @@ jQuery(document).ready(function($) {
         if (parentSlug) {
             $newBinding.find('.wsf-parent-select').val(parentSlug);
         }
+
+        $newBinding.find('.wsf-hide-empty-values').prop('checked', hideEmptyValues);
 
         // Добавляем атрибуты
         setTimeout(function() {
@@ -339,6 +342,7 @@ jQuery(document).ready(function($) {
             const $item = $(this);
             const categorySlug = $item.find('.wsf-category-select').val();
             const parentSlug = $item.find('.wsf-parent-select').val();
+            const hideEmptyValues = $item.find('.wsf-hide-empty-values').prop('checked');
             
             if (!categorySlug) {
                 return;
@@ -360,6 +364,7 @@ jQuery(document).ready(function($) {
             bindings.push({
                 category_slug: categorySlug,
                 parent_slug: parentSlug || '',
+                hide_empty_values: hideEmptyValues ? '1' : '0',
                 attributes: attributes,
                 order: index
             });
