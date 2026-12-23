@@ -233,3 +233,122 @@ jQuery(document).ready(function($) {
         setBadgeExpanded($wrapper, $items, $toggle, !$wrapper.hasClass('expanded'));
     });
 });
+
+
+// The mobile filter is independent of the theme's sidebars.
+document.addEventListener('DOMContentLoaded', function () {
+    const dialog = document.getElementById('wsf-mobile-filters');
+    const trigger = document.querySelector('.wsf-mobile-trigger');
+    const media = window.matchMedia('(max-width: 767px)');
+    const storageKey = 'wsf-mobile-filter-selection';
+    let restored = null;
+    try {
+        restored = JSON.parse(sessionStorage.getItem(storageKey));
+        sessionStorage.removeItem(storageKey);
+    } catch (error) {
+        // Filtering still works if browser storage is unavailable.
+    }
+
+    if (!dialog || !trigger || typeof dialog.showModal !== 'function') {
+        return;
+    }
+
+    document.body.classList.add('wsf-mobile-ready');
+    const tabs = Array.from(dialog.querySelectorAll('.wsf-mobile-tab'));
+    const ordering = document.querySelector('form.woocommerce-ordering');
+    if (ordering) {
+        ordering.appendChild(trigger);
+        ordering.classList.add('wsf-mobile-ordering');
+    }
+
+    function selectTab(tab) {
+        tabs.forEach(function (item) {
+            const selected = item === tab;
+            item.setAttribute('aria-selected', String(selected));
+            item.tabIndex = selected ? 0 : -1;
+            document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
+        });
+        dialog.querySelector('.wsf-mobile-values').scrollTop = 0;
+    }
+
+    function openFilters() {
+        if (!media.matches || dialog.open) {
+            return;
+        }
+        dialog.showModal();
+        document.body.classList.add('wsf-mobile-open');
+        trigger.setAttribute('aria-expanded', 'true');
+    }
+
+    function closeFilters() {
+        if (dialog.open) {
+            dialog.close();
+        }
+    }
+
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.addEventListener('click', openFilters);
+    dialog.querySelector('.wsf-mobile-close').addEventListener('click', closeFilters);
+    dialog.querySelector('.wsf-mobile-results').addEventListener('click', closeFilters);
+    dialog.addEventListener('close', function () {
+        document.body.classList.remove('wsf-mobile-open');
+        trigger.setAttribute('aria-expanded', 'false');
+        if (media.matches) {
+            trigger.focus({ preventScroll: true });
+        }
+    });
+
+    tabs.forEach(function (tab, index) {
+        tab.addEventListener('click', function () {
+            selectTab(tab);
+        });
+        tab.addEventListener('keydown', function (event) {
+            const positions = {
+                ArrowUp: (index + tabs.length - 1) % tabs.length,
+                ArrowDown: (index + 1) % tabs.length,
+                Home: 0,
+                End: tabs.length - 1
+            };
+            if (!(event.key in positions)) {
+                return;
+            }
+            event.preventDefault();
+            const next = tabs[positions[event.key]];
+            selectTab(next);
+            next.focus();
+        });
+    });
+
+    // Keep the modal open after the normal SEO-filter URL navigation.
+    dialog.addEventListener('click', function (event) {
+        const link = event.target.closest('.wsf-filter-item a, .wsf-mobile-tag, .wsf-mobile-reset');
+        if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) {
+            return;
+        }
+        const section = link.closest('[data-attribute]');
+        try {
+            sessionStorage.setItem(storageKey, JSON.stringify({
+                attribute: section ? section.dataset.attribute : '',
+                time: Date.now()
+            }));
+        } catch (error) {
+            // The link remains a normal navigation when storage is disabled.
+        }
+    });
+
+    media.addEventListener('change', function () {
+        if (!media.matches) {
+            closeFilters();
+        }
+    });
+
+    if (restored && Date.now() - restored.time < 30000 && media.matches) {
+        const tab = tabs.find(function (item) {
+            return item.dataset.attribute === restored.attribute;
+        });
+        if (tab) {
+            selectTab(tab);
+        }
+        openFilters();
+    }
+});

@@ -15,13 +15,26 @@ class WSF_Universal_Filters_Widget extends WP_Widget {
     }
     
     public function widget($args, $instance) {
-        if (!is_shop() && !is_product_category()) {
+        $context = $this->get_context();
+        if (!$context) {
             return;
         }
-        
-        $title = !empty($instance['title']) ? $instance['title'] : '';
+
+        [$current_category_slug, $current_params, $available_attributes] = $context;
         $display_type = !empty($instance['display_type']) ? $instance['display_type'] : 'list';
-        
+
+        echo $args['before_widget'];
+        foreach ($available_attributes as $attribute_slug) {
+            $this->render_single_filter($attribute_slug, $current_category_slug, $current_params, $display_type);
+        }
+        echo $args['after_widget'];
+    }
+
+    private function get_context() {
+        if (!is_shop() && !is_product_category()) {
+            return [];
+        }
+
         $current_category_slug = '';
         $current_params = $_GET;
         
@@ -40,24 +53,117 @@ class WSF_Universal_Filters_Widget extends WP_Widget {
         }
         
         if (empty($available_attributes)) {
-            return;
+            return [];
         }
         
         // Проверяем, нужно ли показывать фильтры
         if (!$is_product_search && !$category_helper->should_display_filters($current_category_slug)) {
+            return [];
+        }
+        
+        return [$current_category_slug, $current_params, $available_attributes];
+    }
+
+    public function render_mobile_dialog() {
+        $context = $this->get_context();
+        if (!$context) {
             return;
         }
-        
-        echo $args['before_widget'];
-        
-        // Выводим фильтр для каждого атрибута
-        foreach ($available_attributes as $attribute_slug) {
-            $this->render_single_filter($attribute_slug, $current_category_slug, $current_params, $display_type);
+
+        [$category_slug, $params, $attributes] = $context;
+        $data = WSF_Filter_Data::get_instance();
+        $manager = WSF_Filter_Manager::get_instance();
+        $groups = [];
+        $tags = [];
+
+        // The modal and the desktop widget use the same attribute/value source.
+        foreach ($attributes as $attribute) {
+            $values = $data->get_attribute_values($attribute, $category_slug, $params);
+            if (!$values) {
+                continue;
+            }
+
+            $active = $data->get_active_values($attribute, $category_slug, $params);
+            $groups[] = [
+                'attribute' => $attribute,
+                'label' => $data->get_attribute_label($attribute),
+                'values' => $values,
+                'active' => $active,
+            ];
+
+            foreach ($values as $value) {
+                $bound_category = $value['category_slug'];
+                if (!$category_slug && !$bound_category) {
+                    $binding = WSF_Binding_Manager::get_instance()->get_binding_by_attributes([
+                        ['attribute' => $attribute, 'value' => $value['slug']],
+                    ]);
+                    $bound_category = $binding['category_slug'] ?? null;
+                }
+
+                if (!$bound_category || isset($tags[$bound_category]) || $value['count'] <= 0) {
+                    continue;
+                }
+
+                $term = get_term_by('slug', $bound_category, 'product_cat');
+                if (!$term instanceof WP_Term) {
+                    continue;
+                }
+
+                $tags[$bound_category] = [
+                    'name' => $value['name'],
+                    'url' => $manager->get_filter_url($attribute, $value['slug'], $category_slug, $params),
+                    'active' => in_array($value['slug'], $active, true),
+                    'attribute' => $attribute,
+                ];
+            }
         }
-        
-        echo $args['after_widget'];
+
+        if (!$groups) {
+            return;
+        }
+
+        $active_count = count($data->get_active_filters($category_slug, $params));
+        ?>
+        <dialog class="wsf-mobile-dialog" id="wsf-mobile-filters" aria-labelledby="wsf-mobile-title">
+            <header class="wsf-mobile-header">
+                <h2 id="wsf-mobile-title">Фильтры<?php echo $active_count ? ' (' . intval($active_count) . ')' : ''; ?></h2>
+                <button type="button" class="wsf-mobile-close" aria-label="Закрыть фильтры" autofocus>×</button>
+            </header>
+            <?php if ($tags): ?>
+                <nav class="wsf-mobile-tags" aria-label="Подкатегории">
+                    <?php foreach ($tags as $tag): ?>
+                        <a class="wsf-mobile-tag<?php echo $tag['active'] ? ' active' : ''; ?>" href="<?php echo esc_url($tag['url']); ?>" data-attribute="<?php echo esc_attr($tag['attribute']); ?>"><?php echo esc_html($tag['name']); ?></a>
+                    <?php endforeach; ?>
+                </nav>
+            <?php endif; ?>
+            <div class="wsf-mobile-columns">
+                <div class="wsf-mobile-tabs" role="tablist" aria-label="Фильтры" aria-orientation="vertical">
+                    <?php foreach ($groups as $index => $group): ?>
+                        <button type="button" class="wsf-mobile-tab" role="tab" id="wsf-mobile-tab-<?php echo intval($index); ?>" aria-controls="wsf-mobile-panel-<?php echo intval($index); ?>" aria-selected="<?php echo $index === 0 ? 'true' : 'false'; ?>" tabindex="<?php echo $index === 0 ? '0' : '-1'; ?>" data-attribute="<?php echo esc_attr($group['attribute']); ?>">
+                            <?php echo esc_html($group['label']); ?>
+                            <?php if ($group['active']): ?><span class="wsf-mobile-tab-count"><?php echo count($group['active']); ?></span><?php endif; ?>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+                <div class="wsf-mobile-values">
+                    <?php foreach ($groups as $index => $group): ?>
+                        <section class="wsf-mobile-panel wsf-filter-collapsible" role="tabpanel" id="wsf-mobile-panel-<?php echo intval($index); ?>" aria-labelledby="wsf-mobile-tab-<?php echo intval($index); ?>" data-attribute="<?php echo esc_attr($group['attribute']); ?>" <?php echo $index === 0 ? '' : 'hidden'; ?>>
+                            <h3><?php echo esc_html($group['label']); ?></h3>
+                            <?php $this->render_list($group['attribute'], $group['values'], $category_slug, $params, $group['active']); ?>
+                        </section>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <footer class="wsf-mobile-footer">
+                <?php if ($active_count): ?>
+                    <a class="wsf-mobile-reset" href="<?php echo esc_url(WSF_Active_Filters_Widget::get_reset_url($category_slug)); ?>">Сбросить</a>
+                <?php endif; ?>
+                <button type="button" class="wsf-mobile-results">Показать товары</button>
+            </footer>
+        </dialog>
+        <?php
     }
-    
+
     private function render_single_filter($attribute, $current_category_slug, $current_params, $display_type) {
         $filter_data = WSF_Filter_Data::get_instance();
         $attribute_values = $filter_data->get_attribute_values(

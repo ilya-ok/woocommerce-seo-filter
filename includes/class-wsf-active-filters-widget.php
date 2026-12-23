@@ -97,13 +97,13 @@ class WSF_Active_Filters_Widget extends WP_Widget {
 
         echo '</div>';
 
-        $reset_url = $this->get_reset_url($current_category_slug);
+        $reset_url = self::get_reset_url($current_category_slug);
         echo '<a href="' . esc_url($reset_url) . '" class="wsf-reset-filters button">Сбросить все фильтры</a>';
 
         echo '</div>';
     }
 
-    private function get_reset_url($current_category_slug) {
+    public static function get_reset_url($current_category_slug) {
         if (WSF_Filter_Data::get_search_ids() !== null) {
             return add_query_arg(['post_type' => 'product', 's' => get_search_query(false)], home_url('/'));
         }

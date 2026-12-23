@@ -7,6 +7,7 @@ if (!defined('ABSPATH')) {
 class WSF_Plugin {
     
     private static $instance = null;
+    private $mobile_dialog = '';
     
     private function __construct() {
         $this->init_hooks();
@@ -23,6 +24,9 @@ class WSF_Plugin {
     private function init_hooks() {
         add_action('admin_enqueue_scripts', [$this, 'admin_scripts']);
         add_action('wp_enqueue_scripts', [$this, 'frontend_scripts']);
+        add_action('woocommerce_before_shop_loop', [$this, 'render_mobile_filters_button'], 31);
+        add_action('woocommerce_no_products_found', [$this, 'render_mobile_filters_button'], 5);
+        add_action('wp_footer', [$this, 'render_mobile_filters_dialog']);
     }
     
     private function init_components() {
@@ -59,6 +63,25 @@ class WSF_Plugin {
         }
     }
     
+    public function render_mobile_filters_button() {
+        if ($this->mobile_dialog) {
+            return;
+        }
+
+        ob_start();
+        $widget = new WSF_Universal_Filters_Widget();
+        $widget->render_mobile_dialog();
+        $this->mobile_dialog = ob_get_clean();
+
+        if ($this->mobile_dialog) {
+            echo '<button type="button" class="wsf-mobile-trigger" aria-haspopup="dialog" aria-controls="wsf-mobile-filters"><span class="wsf-mobile-trigger-icon" aria-hidden="true"></span>Фильтры</button>';
+        }
+    }
+
+    public function render_mobile_filters_dialog() {
+        echo $this->mobile_dialog;
+    }
+
     public function frontend_scripts() {
         if (!is_shop() && !is_product_category()) {
             return;
